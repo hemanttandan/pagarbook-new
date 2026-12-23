@@ -66,7 +66,7 @@
             <img src="logo.png" id="appMainLogo" class="app-logo" alt="Logo" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2245%22 height=%2245%22><rect width=%2245%22 height=%2245%22 rx=%228%22 fill=%22%230f172a%22/><text x=%2250%25%22 y=%2258%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%2338bdf8%22 font-family=%22Arial%22 font-size=%2218%22 font-weight=%22bold%22>HR</text></svg>';">
             <div>
                 <h1>Attendance App</h1>
-                <small style="color:#94a3b8;" id="viewSubtitle">Face Auto-Detect + PIN + GPS Verification Kiosk</small>
+                <small style="color:#94a3b8;" id="viewSubtitle">Face Punch + PIN + GPS Verification Kiosk</small>
             </div>
         </div>
         <button class="nav-btn" id="toggleViewBtn" onclick="toggleView()">Admin Login</button>
@@ -78,7 +78,7 @@
                 <div class="mode-switch">
                     <label for="kioskModeSelect">Punch Mode</label>
                     <select id="kioskModeSelect" onchange="setKioskMode(this.value)">
-                        <option value="face" selected>Face Mode (Auto)</option>
+                        <option value="face" selected>Face Punch</option>
                         <option value="pin" id="pinModeOption" hidden disabled>PIN + Capture</option>
                     </select>
                 </div>
@@ -96,7 +96,7 @@
                 </div>
 
                 <div id="cameraStepBox">
-                    <h3 id="camHeading">Live Face Auto-Detect</h3>
+                    <h3 id="camHeading">Live Face Punch</h3>
                     <div class="cam-wrap">
                         <video id="kioskVideo" class="cam-preview-box" autoplay playsinline muted></video>
                         <canvas id="kioskOverlay" class="cam-overlay"></canvas>
@@ -243,7 +243,10 @@
 
 <script>
 const API_URL = '/api';
-const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+const MODEL_URLS = [
+    'https://justadudewhohacks.github.io/face-api.js/models',
+    '/models'
+];
 const FACE_FAIL_LIMIT = 3;
 let kioskMode = 'face', faceFailCount = 0, pinFallbackUnlocked = false;
 let modelsReady = false, faceLoopTimer = null, lastAutoPunchAt = 0;
@@ -274,10 +277,7 @@ function unlockPinOptionInDropdown(reasonMessage) {
     pinFallbackUnlocked = true;
     const pinOpt = document.getElementById('pinModeOption');
     const modeSelect = document.getElementById('kioskModeSelect');
-    if (pinOpt) {
-        pinOpt.hidden = false;
-        pinOpt.disabled = false;
-    }
+    if (pinOpt) { pinOpt.hidden = false; pinOpt.disabled = false; }
     if (modeSelect) modeSelect.value = 'pin';
     setKioskMode('pin');
     const statusBox = document.getElementById('punchStatusBox');
@@ -291,37 +291,37 @@ function recordFaceFailure(reasonText) {
     const statusBox = document.getElementById('punchStatusBox');
     statusBox.style.display = 'block';
     if (faceFailCount >= FACE_FAIL_LIMIT) {
-        unlockPinOptionInDropdown('Face match 3 baar fail hua. Dropdown mein PIN + Capture enable kar diya gaya hai.');
+        unlockPinOptionInDropdown('Face punch 3 baar fail hua. Dropdown mein PIN + Capture enable kar diya gaya hai.');
     } else {
         statusBox.textContent = `${reasonText} (${faceFailCount}/${FACE_FAIL_LIMIT} fail)`;
     }
 }
 
-function resetFaceFailureCounter() {
-    faceFailCount = 0;
-}
+function resetFaceFailureCounter() { faceFailCount = 0; }
 
 async function loadFaceModels() {
     const statusEl = document.getElementById('faceModelStatus');
     if (typeof faceapi === 'undefined') {
-        statusEl.textContent = 'face-api.js unavailable; PIN mode active.';
-        unlockPinOptionInDropdown('face-api.js load nahi hua. Dropdown mein PIN + Capture enable kar diya gaya hai.');
+        statusEl.textContent = 'face-api.js unavailable; PIN + Capture active.';
+        unlockPinOptionInDropdown('face-api.js CDN load nahi hua. Dropdown mein PIN + Capture enable kar diya gaya hai.');
         return;
     }
-    try {
-        await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-            faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-            faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-        ]);
-        modelsReady = true;
-        statusEl.textContent = 'Face AI Ready (Auto-detect active)';
-        await refreshFaceMatcher();
-        startFaceAutoDetectLoop();
-    } catch {
-        statusEl.textContent = 'Model load failed; PIN + Capture enabled.';
-        unlockPinOptionInDropdown('Face models load nahi hue. Dropdown mein PIN + Capture enable kar diya gaya hai.');
+    for (const url of MODEL_URLS) {
+        try {
+            await Promise.all([
+                faceapi.nets.tinyFaceDetector.loadFromUri(url),
+                faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
+                faceapi.nets.faceRecognitionNet.loadFromUri(url)
+            ]);
+            modelsReady = true;
+            statusEl.textContent = 'Face AI Ready (' + url + ')';
+            await refreshFaceMatcher();
+            startFaceAutoDetectLoop();
+            return;
+        } catch {}
     }
+    statusEl.textContent = 'Model load failed; PIN + Capture enabled.';
+    unlockPinOptionInDropdown('Face AI models load nahi hue. Dropdown mein PIN + Capture enable kar diya gaya hai.');
 }
 
 async function refreshFaceMatcher() {
@@ -347,7 +347,7 @@ function setKioskMode(mode) {
     if (modeSelect && modeSelect.value !== mode) modeSelect.value = mode;
     document.getElementById('pinStepBox').style.display = mode === 'pin' ? 'block' : 'none';
     document.getElementById('manualCaptureBtn').style.display = mode === 'pin' ? 'inline-block' : 'none';
-    document.getElementById('camHeading').textContent = mode === 'face' ? 'Live Face Auto-Detect' : 'Step 2: Capture Face Photo';
+    document.getElementById('camHeading').textContent = mode === 'face' ? 'Live Face Punch' : 'Step 2: Capture Face Photo';
     initCameras();
 }
 
@@ -372,27 +372,15 @@ function startFaceAutoDetectLoop() {
             .withFaceLandmarks(true)
             .withFaceDescriptor();
         ctx.clearRect(0, 0, kioskOverlay.width, kioskOverlay.height);
-        if (!detection) {
-            recordFaceFailure('Face detect nahi hua');
-            return;
-        }
+        if (!detection) { recordFaceFailure('Face detect nahi hua'); return; }
         const box = detection.detection.box;
         ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3;
         ctx.strokeRect(box.x, box.y, box.width, box.height);
-        if (!faceMatcher) {
-            recordFaceFailure('Enrolled face database empty');
-            return;
-        }
+        if (!faceMatcher) { recordFaceFailure('Enrolled face database empty'); return; }
         const match = faceMatcher.findBestMatch(detection.descriptor);
-        if (match.label === 'unknown') {
-            recordFaceFailure('Face match nahi hua');
-            return;
-        }
+        if (match.label === 'unknown') { recordFaceFailure('Face match nahi hua'); return; }
         const staff = cachedStaffList.find(s => s.pin === match.label && s.status !== 'inactive');
-        if (!staff) {
-            recordFaceFailure('Staff inactive ya match nahi');
-            return;
-        }
+        if (!staff) { recordFaceFailure('Staff inactive ya match nahi'); return; }
         resetFaceFailureCounter();
         currentVerifiedStaff = { name: staff.name, phone: staff.phone, pin: staff.pin };
         document.getElementById('verifiedStaffName').textContent = staff.name;
@@ -482,24 +470,16 @@ function toggleView() {
 async function verifyAdminLogin() {
     const password = document.getElementById('adminPinInput').value;
     try {
-        const res = await fetch(API_URL + '/admin/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password })
-        });
+        const res = await fetch(API_URL + '/admin/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
         const data = await res.json();
         if (!data.success) return alert('Incorrect Password');
-        isAdminLoggedIn = true;
-        closeModal('loginModal');
+        isAdminLoggedIn = true; closeModal('loginModal');
         document.getElementById('staffKioskSection').style.display = 'none';
         document.getElementById('adminSection').style.display = 'block';
         document.getElementById('toggleViewBtn').textContent = 'Staff Kiosk Mode';
-        const firstTab = document.querySelector('.sidebar .menu-item');
-        switchAdminTab('locations', firstTab);
+        switchAdminTab('locations', document.querySelector('.sidebar .menu-item'));
         loadAdminData();
-    } catch (err) {
-        alert('Server error: ' + err.message);
-    }
+    } catch (err) { alert('Server error: ' + err.message); }
 }
 function openAdminPwdModal() { document.getElementById('newAdminPwdInput').value = ''; document.getElementById('adminPwdModal').style.display = 'flex'; }
 async function saveNewAdminPassword() {
@@ -569,7 +549,7 @@ function handleStaffPhotoSelect(e) {
     readFileDataURL(e, async d => {
         registeredPhotoBase64 = d;
         registeredDescriptor = await extractDescriptorFromImageSource(d);
-        document.getElementById('photoBadge').textContent = registeredDescriptor ? 'Face Enrolled (AI)' : 'Photo Ready';
+        document.getElementById('photoBadge').textContent = registeredDescriptor ? 'Face Enrolled (AI)' : 'Photo Ready (Models Missing)';
         document.getElementById('photoBadge').style.display = 'inline';
     });
 }
@@ -585,11 +565,25 @@ async function saveRegisteredStaff() {
     const res = await fetch(API_URL + '/staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const data = await res.json();
     if (data.success) {
-        alert('Staff Registered with Face ID');
+        alert(registeredDescriptor ? 'Staff Registered with Face ID' : 'Staff Registered (Face AI models not loaded)');
         registeredDocBase64 = registeredPhotoBase64 = ''; registeredDescriptor = null;
         document.getElementById('photoBadge').style.display = document.getElementById('docBadge').style.display = 'none';
         await refreshFaceMatcher(); loadAdminData();
     } else alert(data.error);
+}
+async function enrollExistingStaffFace(staff) {
+    if (!staff.photo) return alert('Staff ke paas photo nahi hai. Edit karke photo upload karein.');
+    if (!modelsReady) return alert('Face AI models load nahi hue (CDN/network check karein).');
+    const desc = await extractDescriptorFromImageSource(staff.photo);
+    if (!desc) return alert('Photo mein face detect nahi hua. Clear front-facing photo lagayein.');
+    const res = await fetch(API_URL + '/staff/' + staff._id, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: staff.name, phone: staff.phone, salaryAmount: staff.salaryAmount, pin: staff.pin, faceDescriptor: desc })
+    });
+    if ((await res.json()).success) {
+        alert('Face ID enrolled for ' + staff.name);
+        await refreshFaceMatcher(); loadStaffDirectory();
+    }
 }
 async function loadAdminData() { loadAllowedLocations(); loadStaffDirectory(); loadFilteredAttendanceLogs(); }
 async function loadAllowedLocations() {
@@ -620,7 +614,13 @@ async function loadStaffDirectory() {
             const tr = document.createElement('tr'); for (let i = 0; i < 9; i++) tr.appendChild(document.createElement('td'));
             tr.children[0].appendChild(makeThumb(s.photo, s.name + ' Photo', 'No Photo'));
             tr.children[1].textContent = s.pin || 'N/A'; tr.children[2].textContent = s.name; tr.children[3].textContent = s.phone; tr.children[4].textContent = 'Rs ' + s.salaryAmount;
-            tr.children[5].textContent = Array.isArray(s.faceDescriptor) && s.faceDescriptor.length === 128 ? 'Enrolled' : 'Missing';
+            const enrolled = Array.isArray(s.faceDescriptor) && s.faceDescriptor.length === 128;
+            if (enrolled) tr.children[5].textContent = 'Enrolled';
+            else {
+                const eb = document.createElement('button'); eb.className = 'btn-success'; eb.textContent = 'Enroll Face'; eb.style.width = 'auto'; eb.style.padding = '4px 8px';
+                eb.addEventListener('click', () => enrollExistingStaffFace(s));
+                tr.children[5].appendChild(eb);
+            }
             if (s.documentFile) { const b = document.createElement('button'); b.className = 'btn-warning'; b.textContent = 'HD Preview'; b.style.width = 'auto'; b.addEventListener('click', () => openPreviewDocModal(s.name + ' Doc', s.documentFile)); tr.children[6].appendChild(b); } else tr.children[6].textContent = 'No Doc';
             const st = document.createElement('span'); const active = s.status !== 'inactive';
             st.className = 'badge ' + (active ? 'bg-active' : 'bg-inactive'); st.textContent = active ? 'ACTIVE' : 'INACTIVE';
