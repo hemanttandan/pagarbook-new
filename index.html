@@ -244,8 +244,8 @@
 <script>
 const API_URL = '/api';
 const MODEL_URLS = [
-    'https://justadudewhohacks.github.io/face-api.js/models',
-    '/models'
+  '/face-models',
+  'https://justadudewhohacks.github.io/face-api.js/models'
 ];
 const FACE_FAIL_LIMIT = 3;
 let kioskMode = 'face', faceFailCount = 0, pinFallbackUnlocked = false;
@@ -714,4 +714,4 @@ loadTodayWorkingStatus();
 setInterval(() => { loadTodayWorkingStatus(); if (isAdminLoggedIn) loadFilteredAttendanceLogs(); }, 10000);
 </script>
 </body>
-</html>
+</html>cls

@@ -11,7 +11,7 @@ app.use(express.urlencoded({ limit: '100mb', extended: true }));
 app.use(cors());
 
 app.use(express.static(__dirname));
-
+app.use('/face-models', express.static(path.join(__dirname, 'public', 'face-models')));
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir);
 
